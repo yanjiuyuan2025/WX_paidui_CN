@@ -51,12 +51,6 @@
     "CORS_ORIGIN": "*"
   },
   "outputDirectory": "dist",
-  "functions": {
-    "后端/应用.js": {
-      "memory": 1024,
-      "maxDuration": 30
-    }
-  },
   "installCommand": "npm install",
   "buildCommand": "echo 'Build completed'",
   "cleanUrls": true,
@@ -90,10 +84,6 @@
       ]
     }
   ],
-  "cache": {
-    "api": 60,
-    "static": 31536000
-  },
   "github": {
     "silent": true
   },
