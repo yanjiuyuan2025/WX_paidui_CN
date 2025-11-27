@@ -6,7 +6,7 @@
       <!-- 微信授权登录 -->
       <div class="微信登录区域">
         <el-button type="primary" size="large" class="微信登录按钮" @click="微信授权登录">
-          <el-icon><Wechat /></el-icon>
+          <el-icon><User /></el-icon>
           微信授权登录
         </el-button>
         <p class="微信登录说明">普通用户请使用微信授权登录</p>
@@ -24,7 +24,7 @@
 </template>
 
 <script setup>
-import { Wechat } from '@element-plus/icons-vue'
+import { User } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 // 微信授权登录
