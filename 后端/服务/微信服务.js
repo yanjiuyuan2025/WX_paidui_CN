@@ -12,7 +12,13 @@ const 微信配置 = {
     基础URL: 'https://api.weixin.qq.com/cgi-bin',
     授权URL: 'https://api.weixin.qq.com/sns/oauth2',
     用户信息URL: 'https://api.weixin.qq.com/sns/userinfo',
-    模板ID: process.env.WECHAT_TEMPLATE_ID || ''
+    模板ID: process.env.WECHAT_TEMPLATE_ID || '',
+    // 微信云开发配置
+    云开发: {
+        启用: process.env.WECHAT_CLOUD_ENABLED === 'true',
+        环境ID: process.env.WECHAT_CLOUD_ENV_ID || '',
+        云函数URL: process.env.WECHAT_CLOUD_FUNCTION_URL || ''
+    }
 };
 
 // 全局缓存的访问令牌
@@ -78,41 +84,72 @@ const 发送客服消息 = async (参数, 重试 = 0) => {
             throw new Error('缺少必要参数：openid 或 内容');
         }
         
-        // 获取访问令牌
-        const 访问令牌 = await 获取访问令牌();
-        
-        // 构建请求参数
-        const 请求数据 = {
-            touser: openid,
-            msgtype: 'text',
-            text: {
-                content: 内容
+        // 检查是否启用微信云开发
+        if (微信配置.云开发.启用) {
+            console.log('使用微信云开发发送客服消息');
+            
+            // 调用微信云函数发送消息
+            const 响应 = await axios.post(
+                `${微信配置.云开发.云函数URL || `https://api.weixin.qq.com/tcb/invokecloudfunction?access_token=${await 获取访问令牌()}&env=${微信配置.云开发.环境ID}&name=sendWechatMessage`}`,
+                {
+                    openid: openid,
+                    content: 内容
+                }
+            );
+            
+            // 处理云函数响应
+            if (响应.data && 响应.data.success) {
+                console.log(`云函数发送客服消息成功：${openid}`);
+                return {
+                    成功: true,
+                    消息: '客服消息发送成功（云开发）',
+                    data: 响应.data
+                };
+            } else {
+                const 错误信息 = `云函数发送客服消息失败：${响应.data?.error || '未知错误'}`;
+                console.error(错误信息);
+                throw new Error(错误信息);
             }
-        };
-        
-        // 发送请求
-        const 响应 = await axios.post(
-            `https://api.weixin.qq.com/cgi-bin/message/custom/send?access_token=${访问令牌}`,
-            请求数据
-        );
-        
-        if (响应.data.errcode === 0) {
-            console.log(`客服消息发送成功：${openid}`);
-            return {
-                成功: true,
-                消息: '客服消息发送成功',
-                data: 响应.data
-            };
         } else {
-            const 错误信息 = `发送客服消息失败：${响应.data.errmsg}（errcode: ${响应.data.errcode}）`;
-            console.error(错误信息);
-            throw new Error(错误信息);
+            // 使用传统微信API发送消息
+            console.log('使用传统微信API发送客服消息');
+            
+            // 获取访问令牌
+            const 访问令牌 = await 获取访问令牌();
+            
+            // 构建请求参数
+            const 请求数据 = {
+                touser: openid,
+                msgtype: 'text',
+                text: {
+                    content: 内容
+                }
+            };
+            
+            // 发送请求
+            const 响应 = await axios.post(
+                `https://api.weixin.qq.com/cgi-bin/message/custom/send?access_token=${访问令牌}`,
+                请求数据
+            );
+            
+            if (响应.data.errcode === 0) {
+                console.log(`客服消息发送成功：${openid}`);
+                return {
+                    成功: true,
+                    消息: '客服消息发送成功',
+                    data: 响应.data
+                };
+            } else {
+                const 错误信息 = `发送客服消息失败：${响应.data.errmsg}（errcode: ${响应.data.errcode}）`;
+                console.error(错误信息);
+                throw new Error(错误信息);
+            }
         }
     } catch (错误) {
         console.error('发送客服消息错误：', 错误);
         
         // 重试逻辑 - 只对特定错误进行重试
-        const 可重试错误码 = ['42001', '40001', '40014']; // 令牌过期或无效的错误码
+        const 可重试错误码 = ['42001', '40001', '40014', 'invalid ip'];
         const 错误消息 = 错误.message || '';
         const 需要重试 = 重试 < 重试次数 && 
                         (可重试错误码.some(code => 错误消息.includes(code)) || 
